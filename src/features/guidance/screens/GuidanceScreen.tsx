@@ -1,8 +1,11 @@
 import { isApiError } from '@/api/errors';
 import { useGuidanceLive } from '@/features/guidance/hooks';
 import { delayLabel } from '@/lib/delay-label';
+import { serviceDate } from '@/lib/service-date';
 import { guidanceBannerLabel } from '@/lib/travel-label';
 import { GuidanceMap } from '@/map/GuidanceMap';
+import { NextStopCard } from '@/map/NextStopCard';
+import { isSameStopName } from '@/map/stop-match';
 import { colors, fonts, spacing, tapMin } from '@/theme';
 import { AppText } from '@/ui/AppText';
 import { ErrorBanner } from '@/ui/ErrorBanner';
@@ -10,34 +13,46 @@ import { GuidanceBanner } from '@/ui/GuidanceBanner';
 import { Skeleton } from '@/ui/Skeleton';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export function GuidanceScreen() {
   const params = useLocalSearchParams<{ tripId: string; date: string; headsign?: string }>();
   const tripId = typeof params.tripId === 'string' ? params.tripId : params.tripId?.[0];
-  const date = typeof params.date === 'string' ? params.date : params.date?.[0];
+  const dateRaw = typeof params.date === 'string' ? params.date : params.date?.[0];
+  const date = dateRaw || serviceDate();
   const headsignRaw = typeof params.headsign === 'string' ? params.headsign : params.headsign?.[0];
   const headsign = headsignRaw || tripId || 'Course';
   const router = useRouter();
 
-  const { start, guidance, gps, gpsError } = useGuidanceLive(tripId, date);
+  const { start, guidance, gps, gpsError, guidanceWait } = useGuidanceLive(tripId, date);
   const state = guidance?.state ?? 'on_route';
   const bannerLabel = guidance
     ? guidanceBannerLabel(guidance.next_stop, guidance.delay_s, guidance.travel_s, delayLabel)
-    : gps
-      ? 'Position reçue — calcul…'
-      : 'En attente de position GPS';
+    : guidanceWait
+      ? guidanceWait
+      : gps
+        ? 'Position reçue — calcul…'
+        : 'En attente de position GPS';
 
   const errorMessage = isApiError(start.error)
     ? start.error.message
     : start.isError
       ? 'Impossible de démarrer le guidage'
-      : !tripId || !date
+      : !tripId
         ? 'Course introuvable.'
         : '';
 
   const coordinate = gps ? ([gps.lon, gps.lat] as [number, number]) : undefined;
+  const nextStopInfo = useMemo(() => {
+    const nextName = guidance?.next_stop ?? '';
+    const stops = start.data?.stops ?? [];
+    if (!nextName || stops.length === 0) {
+      return null;
+    }
+    return stops.find((s) => isSameStopName(s.name, nextName)) ?? null;
+  }, [guidance?.next_stop, start.data?.stops]);
 
   return (
     <View style={styles.root}>
@@ -70,6 +85,9 @@ export function GuidanceScreen() {
         {gpsError && !gps ? <ErrorBanner message={gpsError} /> : null}
         {start.data ? (
           <GuidanceBanner title={headsign.toUpperCase()} label={bannerLabel} state={state} />
+        ) : null}
+        {nextStopInfo ? (
+          <NextStopCard name={nextStopInfo.name} arrivalSec={nextStopInfo.arrivalSec} />
         ) : null}
       </SafeAreaView>
     </View>

@@ -4,9 +4,15 @@ export const guidanceStateSchema = z.enum(['on_route', 'off_route', 'ambiguous',
 
 export type GuidanceState = z.infer<typeof guidanceStateSchema>;
 
+/** Lon/lat ; ignore altitude GeoJSON éventuelle (3e composante). */
+const lonLatSchema = z
+  .array(z.number())
+  .min(2)
+  .transform((c) => [c[0], c[1]] as [number, number]);
+
 export const lineStringSchema = z.object({
   type: z.literal('LineString'),
-  coordinates: z.array(z.tuple([z.number(), z.number()])),
+  coordinates: z.array(lonLatSchema),
 });
 
 export const mapStopSchema = z.object({

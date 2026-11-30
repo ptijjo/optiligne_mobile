@@ -5,6 +5,8 @@ import { AppText } from '@/ui/AppText';
 import { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, {
+  Easing,
+  ReduceMotion,
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
@@ -20,21 +22,35 @@ type GuidanceBannerProps = {
 
 export function GuidanceBanner({ title, label, state }: GuidanceBannerProps) {
   const opacity = useSharedValue(1);
+  const enter = useSharedValue(0);
+
+  useEffect(() => {
+    enter.set(
+      withTiming(1, {
+        duration: 220,
+        easing: Easing.bezier(0.23, 1, 0.32, 1),
+        reduceMotion: ReduceMotion.System,
+      }),
+    );
+  }, [enter]);
 
   useEffect(() => {
     if (state === 'off_route') {
-      opacity.value = withRepeat(withTiming(0.35, { duration: 450 }), -1, true);
+      opacity.set(withRepeat(withTiming(0.4, { duration: 420 }), -1, true));
       return () => {
         cancelAnimation(opacity);
-        opacity.value = 1;
+        opacity.set(1);
       };
     }
     cancelAnimation(opacity);
-    opacity.value = 1;
+    opacity.set(1);
     return undefined;
   }, [opacity, state]);
 
-  const animated = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  const animated = useAnimatedStyle(() => ({
+    opacity: opacity.get() * (0.92 + 0.08 * enter.get()),
+    transform: [{ translateY: (1 - enter.get()) * 8 }, { scale: 0.97 + 0.03 * enter.get() }],
+  }));
 
   return (
     <Animated.View
@@ -53,6 +69,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.lg,
     gap: spacing.xs,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    elevation: 6,
   },
   title: {
     color: colors.white,

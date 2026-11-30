@@ -136,7 +136,9 @@ describe('guidance — démarrage session', () => {
     expect(await screen.findByText('FORBACH')).toBeTruthy();
     expect(screen.getByTestId('guidance-map')).toBeTruthy();
     expect(screen.getByText('En attente de position GPS')).toBeTruthy();
-    expect(await screen.findByText('07:15')).toBeTruthy();
+    // Pastilles Marker (le libellé lisible est en overlay NextStopCard après WS).
+    expect(await screen.findByLabelText('Arrêt Forbach 07:15')).toBeTruthy();
+    expect(screen.getByLabelText('Arrêt Stiring 07:30')).toBeTruthy();
 
     screen.unmount();
     await waitFor(() => expect(ended).toBe(true));

@@ -1,6 +1,5 @@
-/** Asset bus OptiLigne (marqueur carte + icône app). */
+/** Taille affichée sur la carte (px). Ne pas utiliser `Marker.image` : taille native énorme. */
+export const BUS_MARKER_SIZE = 44;
+
+/** @deprecated Conservé pour compat exports — le marqueur carte est désormais un SVG. */
 export const busMarkerImage = require('../../assets/img.png');
-
-/** Taille affichée sur la carte (px). Ne pas utiliser `Marker.image` : l’asset icône serait en taille native. */
-export const BUS_MARKER_SIZE = 36;
-

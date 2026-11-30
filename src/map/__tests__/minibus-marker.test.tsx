@@ -2,11 +2,17 @@ import { MinibusMarker, busMarkerRotation } from '@/map/MinibusMarker';
 import { render } from '@testing-library/react-native';
 
 describe('MinibusMarker', () => {
-  it('affiche l’asset bus img.png', () => {
+  it('affiche le pictogramme bus carte', () => {
     const view = render(<MinibusMarker />);
     expect(view.getByLabelText('Position du bus')).toBeTruthy();
   });
+
+  it('accepte une couleur d’état', () => {
+    const view = render(<MinibusMarker color="#E63946" />);
+    expect(view.getByLabelText('Position du bus')).toBeTruthy();
+  });
 });
+
 
 describe('busMarkerRotation', () => {
   it('suit le cap GPS normalisé', () => {

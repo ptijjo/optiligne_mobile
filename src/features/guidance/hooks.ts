@@ -19,10 +19,12 @@ export function useStartGuidance() {
 
 export function useGuidanceLive(tripId: string | undefined, date: string | undefined) {
   const start = useStartGuidance();
-  const { mutate } = start;
+  const mutateRef = useRef(start.mutate);
+  mutateRef.current = start.mutate;
   const [guidance, setGuidance] = useState<GuidanceMessage | null>(null);
   const [gps, setGps] = useState<GpsFix | null>(null);
   const [gpsError, setGpsError] = useState('');
+  const [guidanceWait, setGuidanceWait] = useState('');
   const socketRef = useRef<GuidanceSocket | null>(null);
   const voiceMemoryRef = useRef<VoiceAlertMemory>({ lastSpokenAt: 0 });
   const sessionIdRef = useRef<string | null>(null);
@@ -33,8 +35,10 @@ export function useGuidanceLive(tripId: string | undefined, date: string | undef
       return;
     }
     liveRef.current = true;
+    setGuidance(null);
+    setGuidanceWait('');
     // 1. Créer la session HTTP.
-    mutate(
+    mutateRef.current(
       { tripId, date },
       {
         onSuccess: (data) => {
@@ -56,7 +60,7 @@ export function useGuidanceLive(tripId: string | undefined, date: string | undef
         void endGuidanceSession(sid);
       }
     };
-  }, [tripId, date, mutate]);
+  }, [tripId, date]);
 
   useEffect(() => {
     const sessionId = start.data?.sessionId;
@@ -64,12 +68,15 @@ export function useGuidanceLive(tripId: string | undefined, date: string | undef
       return;
     }
     sessionIdRef.current = sessionId;
+    setGuidance(null);
+    setGuidanceWait('');
     // 2. Upgrade WS sans token.
     socketRef.current?.close();
     voiceMemoryRef.current = { lastSpokenAt: 0 };
     socketRef.current = connectGuidanceWs(sessionId, {
       onGuidance: (msg) => {
         setGuidance(msg);
+        setGuidanceWait('');
         // 4. Alertes vocales critiques (anti-spam) — source WS uniquement.
         const result = nextVoiceAlert({
           state: msg.state,
@@ -132,5 +139,17 @@ export function useGuidanceLive(tripId: string | undefined, date: string | undef
     return () => clearTimeout(timer);
   }, [start.data?.sessionId, gps, gpsError]);
 
-  return { start, guidance, gps, gpsError };
+  useEffect(() => {
+    if (!start.data?.sessionId || !gps || guidance || guidanceWait) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      setGuidanceWait(
+        'Pas d’écart horaire reçu. Vérifiez le réseau ou relancez la navigation.',
+      );
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [start.data?.sessionId, gps, guidance, guidanceWait]);
+
+  return { start, guidance, gps, gpsError, guidanceWait };
 }
