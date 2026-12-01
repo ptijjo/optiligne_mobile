@@ -37,8 +37,8 @@ const sessionPayload = {
     ],
   },
   stops: [
-    { name: 'Forbach', lon: 6.17, lat: 49.11, arrivalSec: 26100, sequence: 1 },
-    { name: 'Stiring', lon: 6.19, lat: 49.13, arrivalSec: 27000, sequence: 2 },
+    { name: 'Forbach', lon: 6.17, lat: 49.11, arrivalSec: 26100, sequence: 1, frac: 0 },
+    { name: 'Stiring', lon: 6.19, lat: 49.13, arrivalSec: 27000, sequence: 2, frac: 1 },
   ],
 };
 
@@ -77,8 +77,8 @@ describe('guidance — démarrage session', () => {
     server.use(http.post(`${API}/guidance/sessions`, () => jsonOk(sessionPayload)));
     await expect(startGuidanceSession('T1', '2026-08-31')).resolves.toMatchObject({
       stops: [
-        { name: 'Forbach', arrivalSec: 26100, sequence: 1 },
-        { name: 'Stiring', arrivalSec: 27000, sequence: 2 },
+        { name: 'Forbach', arrivalSec: 26100, sequence: 1, frac: 0 },
+        { name: 'Stiring', arrivalSec: 27000, sequence: 2, frac: 1 },
       ],
     });
   });

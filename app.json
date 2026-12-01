@@ -2,7 +2,7 @@
   "expo": {
     "name": "OptiLigne",
     "slug": "optiligne",
-    "version": "1.0.12",
+    "version": "1.0.13",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "optiligne",
@@ -13,7 +13,7 @@
       "bundleIdentifier": "fr.cellulenoire.optiligne"
     },
     "android": {
-      "versionCode": 13,
+      "versionCode": 14,
       "adaptiveIcon": {
         "backgroundColor": "#0056D6",
         "foregroundImage": "./assets/icon-foreground.png"

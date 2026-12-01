@@ -65,7 +65,9 @@ export function GuidanceScreen() {
           coordinate={coordinate}
           followUser={Boolean(gps)}
           nextStop={guidance?.next_stop}
+          frac={guidance?.frac ?? 0}
         />
+
       ) : (
         <View testID="guidance-map" style={styles.fill}>
           {start.isPending ? <Skeleton height={88} /> : null}

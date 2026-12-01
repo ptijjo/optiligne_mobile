@@ -4,8 +4,9 @@ import { optiligneMapStyle } from '@/map/map-style';
 import { MinibusMarker, busMarkerRotation } from '@/map/MinibusMarker';
 import { pointerColor } from '@/map/pointer';
 import { isSameStopName } from '@/map/stop-match';
+import { legFracsBetweenStops, sliceLineByFrac, type LonLat } from '@/map/route-slice';
 import { StopScheduleMarker } from '@/map/StopScheduleMarker';
-import { routeHalo, routeLine } from '@/map/style';
+import { routeHalo, routeLine, routeRest } from '@/map/style';
 import { shouldUpdateFollowCamera } from '@/map/smooth-pose';
 import { useSmoothedPose } from '@/map/useSmoothedPose';
 import { useEffect, useMemo, useRef, useState, Fragment } from 'react';
@@ -25,6 +26,8 @@ type GuidanceMapProps = {
   coordinate?: [number, number];
   followUser?: boolean;
   nextStop?: string;
+  /** Progression API sur le shape (0–1). */
+  frac?: number;
 };
 
 function toLatLng(coord: [number, number]): LatLng {
@@ -51,6 +54,7 @@ export function GuidanceMap({
   coordinate,
   followUser = false,
   nextStop = '',
+  frac = 0,
 }: GuidanceMapProps) {
   const mapRef = useRef<MapView>(null);
   const lastCameraRef = useRef<{ lat: number; lon: number; heading: number } | null>(null);
@@ -67,22 +71,45 @@ export function GuidanceMap({
     () =>
       (session.shape?.coordinates ?? []).filter(
         (c) => Number.isFinite(c[0]) && Number.isFinite(c[1]),
-      ),
+      ) as LonLat[],
     [session.shape?.coordinates],
   );
-  const coords = useMemo((): [number, number][] => {
+  const coords = useMemo((): LonLat[] => {
     if (shapeCoords.length >= 2) {
       return shapeCoords;
     }
     if (stops.length >= 2) {
-      return stops.map((s) => [s.lon, s.lat] as [number, number]);
+      return stops.map((s) => [s.lon, s.lat] as LonLat);
     }
     return shapeCoords;
   }, [shapeCoords, stops]);
 
+  const activeLeg = useMemo(() => {
+    if (!nextStop || stops.length === 0) {
+      return { from: 0, to: 1 };
+    }
+    const idx = stops.findIndex((s) => isSameStopName(s.name, nextStop));
+    if (idx < 0) {
+      return { from: 0, to: 1 };
+    }
+    return legFracsBetweenStops(stops.length, idx, (i) => stops[i]?.frac);
+  }, [stops, nextStop]);
+
+  const activeCoords = useMemo(() => {
+    if (coords.length < 2) {
+      return [] as LonLat[];
+    }
+    // Sans guidage live : tout le tracé en bleu.
+    if (!followUser && !(frac > 0) && !nextStop) {
+      return coords;
+    }
+    // Chemin complet entre l’arrêt précédent et le prochain (îlots, détours, ronds-points).
+    return sliceLineByFrac(coords, activeLeg.from, activeLeg.to);
+  }, [coords, frac, followUser, nextStop, activeLeg]);
+
   const bounds = boundsFromCoordinates(coords);
   const fallbackLonLat =
-    coordinate ?? coords[0] ?? (stops[0] ? ([stops[0].lon, stops[0].lat] as [number, number]) : null);
+    coordinate ?? coords[0] ?? (stops[0] ? ([stops[0].lon, stops[0].lat] as LonLat) : null);
   const arrowAt = smoothed
     ? { latitude: smoothed.latitude, longitude: smoothed.longitude }
     : fallbackLonLat
@@ -90,6 +117,7 @@ export function GuidanceMap({
       : METZ;
   const busHeading = smoothed?.heading ?? heading;
   const routePoints = useMemo(() => coords.map(toLatLng), [coords]);
+  const activePoints = useMemo(() => activeCoords.map(toLatLng), [activeCoords]);
 
   const initialRegion = bounds
     ? regionFromBounds(bounds)
@@ -118,7 +146,6 @@ export function GuidanceMap({
       return;
     }
     lastCameraRef.current = next;
-    // Cap vers le haut de l’écran : la carte tourne à chaque virage, bus centré.
     mapRef.current?.animateCamera(
       {
         center: { latitude: next.lat, longitude: next.lon },
@@ -162,23 +189,34 @@ export function GuidanceMap({
         moveOnMarkerPress={false}
       >
         {routePoints.length >= 2 ? (
+          <Polyline
+            coordinates={routePoints}
+            strokeColor={routeRest.strokeColor}
+            strokeWidth={routeRest.strokeWidth}
+            lineCap="round"
+            lineJoin="round"
+            zIndex={1}
+            geodesic
+          />
+        ) : null}
+        {activePoints.length >= 2 ? (
           <>
             <Polyline
-              coordinates={routePoints}
+              coordinates={activePoints}
               strokeColor={routeHalo.strokeColor}
               strokeWidth={routeHalo.strokeWidth}
               lineCap="round"
               lineJoin="round"
-              zIndex={1}
+              zIndex={2}
               geodesic
             />
             <Polyline
-              coordinates={routePoints}
+              coordinates={activePoints}
               strokeColor={routeLine.strokeColor}
               strokeWidth={routeLine.strokeWidth}
               lineCap="round"
               lineJoin="round"
-              zIndex={2}
+              zIndex={3}
               geodesic
             />
           </>

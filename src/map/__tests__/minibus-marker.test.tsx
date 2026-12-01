@@ -11,6 +11,11 @@ describe('MinibusMarker', () => {
     const view = render(<MinibusMarker color="#E63946" />);
     expect(view.getByLabelText('Position du bus')).toBeTruthy();
   });
+
+  it('peut masquer le cône directionnel', () => {
+    const view = render(<MinibusMarker showCone={false} />);
+    expect(view.getByLabelText('Position du bus')).toBeTruthy();
+  });
 });
 
 

@@ -21,6 +21,8 @@ export const mapStopSchema = z.object({
   lat: z.number(),
   arrivalSec: z.number().int().nonnegative().optional().default(0),
   sequence: z.number().int().nonnegative().optional().default(0),
+  /** Progression 0–1 sur le shape (tronçon bleu → prochain arrêt). */
+  frac: z.number().min(0).max(1).optional(),
 });
 
 export const startSessionSchema = z.object({

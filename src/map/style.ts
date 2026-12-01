@@ -1,14 +1,20 @@
 import { colors } from '@/theme';
 
-/** Halo sous le tracé (profondeur). */
+/** Reste du circuit (déjà fait / plus loin) — gris discret. */
+export const routeRest = {
+  strokeColor: colors.trail,
+  strokeWidth: 5,
+} as const;
+
+/** Halo sous le tronçon actif. */
 export const routeHalo = {
   strokeColor: 'rgba(0, 86, 214, 0.22)',
   strokeWidth: 14,
 } as const;
 
-/** Tracé théorique — brand ~88 % d’opacité, largeur lisible tableau de bord. */
+/** Chemin entre l’arrêt précédent et le prochain — bleu brand. */
 export const routeLine = {
-  strokeColor: 'rgba(0, 86, 214, 0.88)',
+  strokeColor: 'rgba(0, 86, 214, 0.92)',
   strokeWidth: 7,
 } as const;
 
