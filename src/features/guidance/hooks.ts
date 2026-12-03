@@ -29,12 +29,15 @@ export function useGuidanceLive(tripId: string | undefined, date: string | undef
   const voiceMemoryRef = useRef<VoiceAlertMemory>({ lastSpokenAt: 0 });
   const sessionIdRef = useRef<string | null>(null);
   const liveRef = useRef(false);
+  /** Dernier guidage utile : conserve tronçon bleu / bandeau si le WS coupe. */
+  const lastGuidanceRef = useRef<GuidanceMessage | null>(null);
 
   useEffect(() => {
     if (!tripId || !date) {
       return;
     }
     liveRef.current = true;
+    lastGuidanceRef.current = null;
     setGuidance(null);
     setGuidanceWait('');
     // 1. Créer la session HTTP.
@@ -68,13 +71,14 @@ export function useGuidanceLive(tripId: string | undefined, date: string | undef
       return;
     }
     sessionIdRef.current = sessionId;
-    setGuidance(null);
+    // Ne pas effacer le dernier guidage : coupe réseau / re-subscribe WS.
     setGuidanceWait('');
     // 2. Upgrade WS sans token.
     socketRef.current?.close();
     voiceMemoryRef.current = { lastSpokenAt: 0 };
     socketRef.current = connectGuidanceWs(sessionId, {
       onGuidance: (msg) => {
+        lastGuidanceRef.current = msg;
         setGuidance(msg);
         setGuidanceWait('');
         // 4. Alertes vocales critiques (anti-spam) — source WS uniquement.
@@ -151,5 +155,7 @@ export function useGuidanceLive(tripId: string | undefined, date: string | undef
     return () => clearTimeout(timer);
   }, [start.data?.sessionId, gps, guidance, guidanceWait]);
 
-  return { start, guidance, gps, gpsError, guidanceWait };
+  const liveGuidance = guidance ?? lastGuidanceRef.current;
+
+  return { start, guidance: liveGuidance, gps, gpsError, guidanceWait };
 }

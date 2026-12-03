@@ -7,4 +7,9 @@ export { pointerColor, headingRotation } from '@/map/pointer';
 export { optiligneMapStyle } from '@/map/map-style';
 export { routeHalo, routeLine, routeRest } from '@/map/style';
 export { isSameStopName } from '@/map/stop-match';
-export { legFracsBetweenStops, sliceLineByFrac, stopFracAt } from '@/map/route-slice';
+export {
+  legFracsBetweenStops,
+  resolveNextStopIndex,
+  sliceLineByFrac,
+  stopFracAt,
+} from '@/map/route-slice';

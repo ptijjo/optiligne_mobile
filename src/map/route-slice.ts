@@ -1,6 +1,10 @@
 /** Découpe visuelle d’un LineString lon/lat par progression 0–1 (frac API). */
 
+import { isSameStopName } from '@/map/stop-match';
+
 export type LonLat = [number, number];
+
+type StopFracRef = { name: string; frac?: number };
 
 function clamp01(v: number): number {
   if (!Number.isFinite(v)) {
@@ -143,4 +147,59 @@ export function legFracsBetweenStops(
   const prev = capped - 1;
   const from = stopFracAt(getFrac(prev), prev, stopCount);
   return from <= to ? { from, to } : { from: to, to: from };
+}
+
+/** Premier arrêt encore devant la progression `frac` (sinon dernier). */
+export function nextStopIndexFromFrac(stops: StopFracRef[], frac: number): number {
+  const n = stops.length;
+  if (n === 0) {
+    return -1;
+  }
+  const f = clamp01(frac);
+  for (let i = 0; i < n; i += 1) {
+    if (stopFracAt(stops[i].frac, i, n) > f + 1e-4) {
+      return i;
+    }
+  }
+  return n - 1;
+}
+
+/**
+ * Index du prochain arrêt pour le tronçon bleu.
+ * - match exact / soft uniquement parmi les arrêts encore devant
+ * - sinon inférence via `frac` (réseau coupé ou nom WS ≠ session)
+ * Évite de retomber sur le 1er arrêt ou sur tout le tracé en milieu de course.
+ */
+export function resolveNextStopIndex(
+  stops: StopFracRef[],
+  nextStop: string | undefined,
+  frac: number,
+): number {
+  const n = stops.length;
+  if (n === 0) {
+    return -1;
+  }
+  const f = clamp01(frac);
+  const ahead = (index: number) => stopFracAt(stops[index].frac, index, n) >= f - 0.02;
+
+  const label = nextStop?.trim() ?? '';
+  if (label) {
+    const lower = label.toLowerCase();
+    const exact = stops.findIndex((s) => s.name.trim().toLowerCase() === lower);
+    if (exact >= 0 && ahead(exact)) {
+      return exact;
+    }
+
+    const softAhead: number[] = [];
+    for (let i = 0; i < n; i += 1) {
+      if (ahead(i) && isSameStopName(stops[i].name, label)) {
+        softAhead.push(i);
+      }
+    }
+    if (softAhead.length > 0) {
+      return softAhead[0];
+    }
+  }
+
+  return nextStopIndexFromFrac(stops, f);
 }

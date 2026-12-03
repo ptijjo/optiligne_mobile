@@ -4,7 +4,12 @@ import { optiligneMapStyle } from '@/map/map-style';
 import { MinibusMarker, busMarkerRotation } from '@/map/MinibusMarker';
 import { pointerColor } from '@/map/pointer';
 import { isSameStopName } from '@/map/stop-match';
-import { legFracsBetweenStops, sliceLineByFrac, type LonLat } from '@/map/route-slice';
+import {
+  legFracsBetweenStops,
+  resolveNextStopIndex,
+  sliceLineByFrac,
+  type LonLat,
+} from '@/map/route-slice';
 import { StopScheduleMarker } from '@/map/StopScheduleMarker';
 import { routeHalo, routeLine, routeRest } from '@/map/style';
 import { shouldUpdateFollowCamera } from '@/map/smooth-pose';
@@ -85,27 +90,27 @@ export function GuidanceMap({
   }, [shapeCoords, stops]);
 
   const activeLeg = useMemo(() => {
-    if (!nextStop || stops.length === 0) {
+    if (stops.length === 0) {
       return { from: 0, to: 1 };
     }
-    const idx = stops.findIndex((s) => isSameStopName(s.name, nextStop));
+    // Aperçu avant guidage : tout le circuit.
+    if (!followUser && !(frac > 0) && !nextStop) {
+      return { from: 0, to: 1 };
+    }
+    const idx = resolveNextStopIndex(stops, nextStop, frac);
     if (idx < 0) {
       return { from: 0, to: 1 };
     }
     return legFracsBetweenStops(stops.length, idx, (i) => stops[i]?.frac);
-  }, [stops, nextStop]);
+  }, [stops, nextStop, frac, followUser]);
 
   const activeCoords = useMemo(() => {
     if (coords.length < 2) {
       return [] as LonLat[];
     }
-    // Sans guidage live : tout le tracé en bleu.
-    if (!followUser && !(frac > 0) && !nextStop) {
-      return coords;
-    }
-    // Chemin complet entre l’arrêt précédent et le prochain (îlots, détours, ronds-points).
+    // Chemin entre arrêt précédent et prochain (jamais tout le shape en live).
     return sliceLineByFrac(coords, activeLeg.from, activeLeg.to);
-  }, [coords, frac, followUser, nextStop, activeLeg]);
+  }, [coords, activeLeg]);
 
   const bounds = boundsFromCoordinates(coords);
   const fallbackLonLat =

@@ -5,7 +5,7 @@ import { serviceDate } from '@/lib/service-date';
 import { guidanceBannerLabel } from '@/lib/travel-label';
 import { GuidanceMap } from '@/map/GuidanceMap';
 import { NextStopCard } from '@/map/NextStopCard';
-import { isSameStopName } from '@/map/stop-match';
+import { resolveNextStopIndex } from '@/map/route-slice';
 import { colors, fonts, spacing, tapMin } from '@/theme';
 import { AppText } from '@/ui/AppText';
 import { ErrorBanner } from '@/ui/ErrorBanner';
@@ -45,14 +45,15 @@ export function GuidanceScreen() {
         : '';
 
   const coordinate = gps ? ([gps.lon, gps.lat] as [number, number]) : undefined;
+  const frac = guidance?.frac ?? 0;
   const nextStopInfo = useMemo(() => {
-    const nextName = guidance?.next_stop ?? '';
     const stops = start.data?.stops ?? [];
-    if (!nextName || stops.length === 0) {
+    if (stops.length === 0 || (!guidance && !gps)) {
       return null;
     }
-    return stops.find((s) => isSameStopName(s.name, nextName)) ?? null;
-  }, [guidance?.next_stop, start.data?.stops]);
+    const idx = resolveNextStopIndex(stops, guidance?.next_stop, frac);
+    return idx >= 0 ? stops[idx] : null;
+  }, [guidance, gps, frac, start.data?.stops]);
 
   return (
     <View style={styles.root}>
@@ -64,8 +65,8 @@ export function GuidanceScreen() {
           heading={gps?.heading ?? 0}
           coordinate={coordinate}
           followUser={Boolean(gps)}
-          nextStop={guidance?.next_stop}
-          frac={guidance?.frac ?? 0}
+          nextStop={guidance?.next_stop ?? nextStopInfo?.name}
+          frac={frac}
         />
 
       ) : (

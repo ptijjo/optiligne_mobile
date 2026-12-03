@@ -1,4 +1,10 @@
-import { legFracsBetweenStops, pointAtFrac, sliceLineByFrac, stopFracAt } from '@/map/route-slice';
+import {
+  legFracsBetweenStops,
+  pointAtFrac,
+  resolveNextStopIndex,
+  sliceLineByFrac,
+  stopFracAt,
+} from '@/map/route-slice';
 
 const line: [number, number][] = [
   [6.0, 49.0],
@@ -7,6 +13,13 @@ const line: [number, number][] = [
 ];
 
 const fracs = [0, 0.35, 0.7, 1];
+
+const stops = [
+  { name: 'Depart', frac: 0 },
+  { name: 'Centre', frac: 0.35 },
+  { name: 'Lycee Centre', frac: 0.7 },
+  { name: 'Terminus', frac: 1 },
+];
 
 describe('route-slice', () => {
   it('pointAtFrac aux extrémités', () => {
@@ -46,5 +59,23 @@ describe('route-slice', () => {
     const active = sliceLineByFrac(block, leg.from, leg.to);
     expect(active.length).toBeGreaterThanOrEqual(3);
     expect(active[0][0]).toBeCloseTo(6.0);
+  });
+
+  it('resolveNextStopIndex ignore un soft-match déjà passé (pas le 1er arrêt)', () => {
+    // "Centre" matcherait Depart? non — mais "Centre" match soft index 1 ET "Lycee Centre" index 2.
+    // À frac 0.5 on doit prendre Lycee Centre (devant), pas le premier soft.
+    expect(resolveNextStopIndex(stops, 'Centre', 0.5)).toBe(2);
+  });
+
+  it('resolveNextStopIndex infère depuis frac si next_stop absent (réseau coupé)', () => {
+    expect(resolveNextStopIndex(stops, '', 0.5)).toBe(2);
+    expect(resolveNextStopIndex(stops, undefined, 0.1)).toBe(1);
+  });
+
+  it('resolveNextStopIndex ne retombe pas sur tout le tracé en milieu de course', () => {
+    const idx = resolveNextStopIndex(stops, 'INCONNU', 0.4);
+    const leg = legFracsBetweenStops(stops.length, idx, (i) => stops[i]?.frac);
+    expect(leg.from).toBeGreaterThan(0);
+    expect(leg.to).toBeLessThan(1);
   });
 });
